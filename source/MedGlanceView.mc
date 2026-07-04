@@ -5,8 +5,19 @@ import Toybox.WatchUi;
 // One-swipe-away ambient surface: the next dose due today + the current streak.
 class MedGlanceView extends WatchUi.GlanceView {
 
+    // Computed once in onShow, not per draw: nextDose/computeStreak hit Storage
+    // and walk the schedule, which is too slow to repeat on every glance redraw
+    // (it made carousel scrolling visibly laggy on real hardware).
+    private var _next as Dictionary?;
+    private var _streak as Number = 0;
+
     function initialize() {
         GlanceView.initialize();
+    }
+
+    function onShow() as Void {
+        _next = MedStore.nextDose();
+        _streak = MedStore.computeStreak();
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -17,8 +28,8 @@ class MedGlanceView extends WatchUi.GlanceView {
 
         // The system draws the app icon on the left; keep clear of that zone.
         var left = 50;
-        var next = MedStore.nextDose();
-        var streak = MedStore.computeStreak();
+        var next = _next;
+        var streak = _streak;
 
         var title;
         var titleColor;

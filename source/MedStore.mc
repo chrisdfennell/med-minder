@@ -207,18 +207,32 @@ class MedStore {
     }
 
     // ---- adherence log ----
-    static function getStatus(medId as Number, due as Number) as Number {
+
+    // The log is stored as a flat array, so a per-dose status query would have
+    // to deserialize the whole thing from Storage and scan it — far too slow
+    // for the bulk paths (todayDoses on every glance/Today draw, computeStreak
+    // walking months of doses). Bulk callers build this index ONCE (a single
+    // Storage read) and look statuses up in O(1).
+    static function statusKey(medId as Number, due as Number) as Long {
+        return due.toLong() * 100 + medId; // medId < 100 (SLOT_COUNT is 18)
+    }
+
+    static function statusIndex() as Dictionary {
+        var idx = {} as Dictionary;
         var log = Application.Storage.getValue(KEY_LOG) as Array<Dictionary>;
         if (log == null) {
-            return STATUS_PENDING;
+            return idx;
         }
         for (var i = 0; i < log.size(); i++) {
             var e = log[i];
-            if ((e["m"] as Number) == medId && (e["d"] as Number) == due) {
-                return e["s"] as Number;
-            }
+            idx[statusKey(e["m"] as Number, e["d"] as Number)] = e["s"] as Number;
         }
-        return STATUS_PENDING;
+        return idx;
+    }
+
+    static function statusAt(idx as Dictionary, medId as Number, due as Number) as Number {
+        var s = idx[statusKey(medId, due)];
+        return (s == null) ? STATUS_PENDING : (s as Number);
     }
 
     static function setStatus(medId as Number, due as Number, status as Number) as Void {
@@ -274,6 +288,7 @@ class MedStore {
     // All doses scheduled for today, sorted by time, each annotated with status.
     static function todayDoses() as Array<Dictionary> {
         var meds = loadMeds();
+        var idx = statusIndex();
         var midnightMoment = Time.today();
         var midnight = midnightMoment.value();
         var bit = dayBit(midnightMoment);
@@ -296,7 +311,7 @@ class MedStore {
                     "dose" => med["dose"] as String,
                     "minutes" => minutes,
                     "due" => due,
-                    "status" => getStatus(med["id"] as Number, due)
+                    "status" => statusAt(idx, med["id"] as Number, due)
                 });
             }
         }
@@ -419,9 +434,15 @@ class MedStore {
         if (meds.size() == 0) {
             return 0;
         }
+        var idx = statusIndex();
+        if (idx.size() == 0) {
+            return 0; // nothing ever taken — don't walk the calendar to learn that
+        }
         var now = Time.now().value();
         var streak = 0;
-        for (var offset = 0; offset < 366; offset++) {
+        // The log is pruned to LOG_RETENTION_DAYS, so no longer streak is
+        // provable — the first pruned day reads as not-taken and breaks anyway.
+        for (var offset = 0; offset <= LOG_RETENTION_DAYS; offset++) {
             var midnightMoment = Time.today().subtract(new Time.Duration(offset * 86400));
             var midnight = midnightMoment.value();
             var bit = dayBit(midnightMoment);
@@ -439,7 +460,7 @@ class MedStore {
                         continue; // hasn't come due yet today
                     }
                     dueCount++;
-                    if (getStatus(med["id"] as Number, due) != STATUS_TAKEN) {
+                    if (statusAt(idx, med["id"] as Number, due) != STATUS_TAKEN) {
                         allTaken = false;
                     }
                 }

@@ -8,6 +8,7 @@ import Toybox.WatchUi;
 // and touch (swipe to scroll, tap a row to take it).
 class TodayView extends WatchUi.View {
     var items as Array<Dictionary> = [] as Array<Dictionary>;
+    var streak as Number = 0;
     var selected as Number = 0;
     var firstVisible as Number = 0;
     // Hit-test rectangles for the rows drawn in the last onUpdate (touch support).
@@ -26,6 +27,9 @@ class TodayView extends WatchUi.View {
 
     function rebuild() as Void {
         items = MedStore.todayItems();
+        // Recomputed here (on show and after every take/skip) rather than in
+        // onUpdate — scroll repaints shouldn't re-walk the adherence log.
+        streak = MedStore.computeStreak();
         if (selected >= items.size()) {
             selected = items.size() - 1;
         }
@@ -103,7 +107,6 @@ class TodayView extends WatchUi.View {
         dc.drawText(w / 2, h * 0.13, Graphics.FONT_TINY, "Today",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var streak = MedStore.computeStreak();
         var streakText = (streak > 0) ? (streak.format("%d") + "-day streak") : "Build your streak";
         dc.setColor((streak > 0) ? 0x57C788 : 0x888E98, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, h * 0.22, Graphics.FONT_XTINY, streakText,
