@@ -5,20 +5,25 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
+// Annotated (:background) because this class is the entry point for BOTH
+// processes: when the temporal event fires with the app closed, the system
+// loads ONLY (:background)-annotated code and runs onStart + getServiceDelegate
+// in that stripped-down image. Anything onStart touches must therefore be
+// background-annotated too — foreground-only init belongs in getInitialView.
+(:background)
 class MedMinderApp extends Application.AppBase {
+
+    // Set when the system asks for the service delegate, i.e. this instance is
+    // the background process — where WatchUi must never be touched.
+    private var _isBackground as Boolean = false;
 
     function initialize() {
         AppBase.initialize();
     }
 
     function onStart(state as Dictionary or Null) as Void {
-        // Pull any meds defined on the phone into the watch-owned list, then
-        // trim old adherence history.
-        MedStore.importFromSettings();
-        DebugSeed.run();
-        MedStore.pruneLog();
-        // Make sure the reminder background service is scheduled. Runs on every
-        // launch (and in the background process) so reminders stay active.
+        // Runs in BOTH processes, so only background-safe work goes here.
+        // Make sure the reminder background service is scheduled.
         rescheduleReminders();
     }
 
@@ -26,13 +31,16 @@ class MedMinderApp extends Application.AppBase {
     function onSettingsChanged() as Void {
         MedStore.importFromSettings();
         rescheduleReminders();
-        WatchUi.requestUpdate();
+        if (!_isBackground) {
+            WatchUi.requestUpdate();
+        }
     }
 
     // The background entry point. Its mere presence tells the system this app
     // has a background service; the system calls it (not getInitialView) when a
     // temporal event fires while the app is closed.
     function getServiceDelegate() as [System.ServiceDelegate] {
+        _isBackground = true;
         return [new ReminderService()];
     }
 
@@ -40,6 +48,12 @@ class MedMinderApp extends Application.AppBase {
     }
 
     function getInitialView() {
+        // Foreground-only init: pull any meds defined on the phone into the
+        // watch-owned list, then trim old adherence history. Deliberately NOT
+        // in onStart, which also runs in the background process.
+        MedStore.importFromSettings();
+        DebugSeed.run();
+        MedStore.pruneLog();
         var view = new TodayView();
         return [ view, new TodayDelegate(view) ];
     }
@@ -60,6 +74,7 @@ function getApp() as MedMinderApp {
 // empty schedule simply means no wake is requested. Reminders are therefore
 // accurate to within about 5 minutes, the finest granularity the platform
 // allows for background events.
+(:background)
 function rescheduleReminders() as Void {
     if (!(Toybox has :Background)) {
         return;

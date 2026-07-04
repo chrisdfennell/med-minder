@@ -4,35 +4,38 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 
 // ---- Storage keys & constants -------------------------------------------------
-const KEY_MEDS = "meds";
-const KEY_LOG = "log";
+// Everything here is (:background)-annotated: MedStore is the data layer for
+// the reminder background service, and code without the annotation simply does
+// not exist in the background image on real hardware (Symbol Not Found).
+(:background) const KEY_MEDS = "meds";
+(:background) const KEY_LOG = "log";
 // High-water mark (epoch secs) for the reminder background service: the time of
 // its last check. Doses that come due after this and on/before "now" get one
 // reminder, then the mark advances past them so they never re-alert.
-const KEY_LASTNOTIFY = "lastnotify";
+(:background) const KEY_LASTNOTIFY = "lastnotify";
 // Debug ring buffer (newest last): the background service appends one entry per
 // run so we can see ON THE WATCH whether it is firing at all, what it saw, and
 // any caught exception. Surfaced in DiagnosticsView. Temporary debugging aid.
-const KEY_BGLOG = "bglog";
-const BGLOG_MAX = 12;
+(:background) const KEY_BGLOG = "bglog";
+(:background) const BGLOG_MAX = 12;
 
-const STATUS_PENDING = 0;
-const STATUS_TAKEN = 1;
-const STATUS_SKIPPED = 2;
-const STATUS_MISSED = 3; // set by the background service in milestone M2
-const STATUS_PARTIAL = 4; // display-only: a group with a mix of statuses
+(:background) const STATUS_PENDING = 0;
+(:background) const STATUS_TAKEN = 1;
+(:background) const STATUS_SKIPPED = 2;
+(:background) const STATUS_MISSED = 3; // set by the background service in milestone M2
+(:background) const STATUS_PARTIAL = 4; // display-only: a group with a mix of statuses
 
-const ALL_DAYS = 0x7F; // bit0=Sun .. bit6=Sat
-const LOG_RETENTION_DAYS = 90;
+(:background) const ALL_DAYS = 0x7F; // bit0=Sun .. bit6=Sat
+(:background) const LOG_RETENTION_DAYS = 90;
 
 // Number of fixed medication slots exposed in phone settings. Must match the
 // cfgM<n>Name / cfgM<n>Dose properties generated in resources/settings/. Bump
 // this and regenerate the settings/properties XML to offer more slots.
-const SLOT_COUNT = 18;
+(:background) const SLOT_COUNT = 18;
 
 // Max scheduled times a med may have, enforced by the on-watch editor. Phone
 // settings no longer carry times, so this is a UI cap only (not a sync limit).
-const MAX_TIMES = 6;
+(:background) const MAX_TIMES = 6;
 
 // MedStore owns all persistence. The data model is HYBRID: phone settings carry
 // only each med's Name and Dose (kept tiny so all slots save in one sync, well
@@ -49,6 +52,7 @@ const MAX_TIMES = 6;
 //
 // med  = { "id", "name", "dose", "times" (Array<Number> min), "days" (mask), "enabled" }
 // log entry = { "m" (medId), "d" (due epoch), "s" (status), "a" (acted epoch) }
+(:background)
 class MedStore {
 
     // ---- meds ----

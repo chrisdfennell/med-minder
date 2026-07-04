@@ -6,10 +6,12 @@ import Toybox.Time;
 // across SDK versions (no split/trim/toLower assumptions) so the parsing is
 // predictable on every device.
 
+(:background)
 function isSpace(ch as String) as Boolean {
     return ch.equals(" ") || ch.equals("\t");
 }
 
+(:background)
 function strTrim(s) as String {
     if (s == null) {
         return "";
@@ -26,6 +28,7 @@ function strTrim(s) as String {
 }
 
 // ASCII lower-case for case-insensitive name matching between phone and watch.
+(:background)
 function strLower(s as String) as String {
     var out = "";
     for (var i = 0; i < s.length(); i++) {
