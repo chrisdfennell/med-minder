@@ -3,6 +3,11 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 // One-swipe-away ambient surface: the next dose due today + the current streak.
+// (:glance) is required: on real devices the glance carousel loads ONLY
+// glance-annotated code — without it this view (and the app entry) die with
+// Symbol Not Found on hardware, while the simulator loads everything and
+// masks the failure (same trap as the v1.5.2 background fix).
+(:glance)
 class MedGlanceView extends WatchUi.GlanceView {
 
     // Computed once in onShow, not per draw: nextDose/computeStreak hit Storage

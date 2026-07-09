@@ -8,7 +8,7 @@
         name="@Strings.AppName"
         entry="MedMinderApp"
         launcherIcon="@Drawables.LauncherIcon"
-        version="1.5.3"
+        version="1.5.4"
         minSdkVersion="4.0.0">
 
         <iq:products>

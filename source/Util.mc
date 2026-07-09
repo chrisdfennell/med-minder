@@ -6,12 +6,12 @@ import Toybox.Time;
 // across SDK versions (no split/trim/toLower assumptions) so the parsing is
 // predictable on every device.
 
-(:background)
+(:background, :glance)
 function isSpace(ch as String) as Boolean {
     return ch.equals(" ") || ch.equals("\t");
 }
 
-(:background)
+(:background, :glance)
 function strTrim(s) as String {
     if (s == null) {
         return "";
@@ -28,7 +28,7 @@ function strTrim(s) as String {
 }
 
 // ASCII lower-case for case-insensitive name matching between phone and watch.
-(:background)
+(:background, :glance)
 function strLower(s as String) as String {
     var out = "";
     for (var i = 0; i < s.length(); i++) {
@@ -135,6 +135,8 @@ function contains(arr as Array, v) as Boolean {
 }
 
 // minutes-after-midnight -> display string, honoring the device 12/24h setting.
+// (:glance): the glance title renders the next dose time.
+(:glance)
 function formatTime(minutes as Number) as String {
     var h = minutes / 60;
     var m = minutes % 60;

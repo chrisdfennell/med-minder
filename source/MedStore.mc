@@ -4,38 +4,40 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 
 // ---- Storage keys & constants -------------------------------------------------
-// Everything here is (:background)-annotated: MedStore is the data layer for
-// the reminder background service, and code without the annotation simply does
-// not exist in the background image on real hardware (Symbol Not Found).
-(:background) const KEY_MEDS = "meds";
-(:background) const KEY_LOG = "log";
+// Everything here is (:background, :glance)-annotated: MedStore is the data
+// layer for both the reminder background service and the glance, and code
+// without the matching annotation simply does not exist in those stripped-down
+// images on real hardware (Symbol Not Found; the simulator loads everything
+// and masks it).
+(:background, :glance) const KEY_MEDS = "meds";
+(:background, :glance) const KEY_LOG = "log";
 // High-water mark (epoch secs) for the reminder background service: the time of
 // its last check. Doses that come due after this and on/before "now" get one
 // reminder, then the mark advances past them so they never re-alert.
-(:background) const KEY_LASTNOTIFY = "lastnotify";
+(:background, :glance) const KEY_LASTNOTIFY = "lastnotify";
 // Debug ring buffer (newest last): the background service appends one entry per
 // run so we can see ON THE WATCH whether it is firing at all, what it saw, and
 // any caught exception. Surfaced in DiagnosticsView. Temporary debugging aid.
-(:background) const KEY_BGLOG = "bglog";
-(:background) const BGLOG_MAX = 12;
+(:background, :glance) const KEY_BGLOG = "bglog";
+(:background, :glance) const BGLOG_MAX = 12;
 
-(:background) const STATUS_PENDING = 0;
-(:background) const STATUS_TAKEN = 1;
-(:background) const STATUS_SKIPPED = 2;
-(:background) const STATUS_MISSED = 3; // set by the background service in milestone M2
-(:background) const STATUS_PARTIAL = 4; // display-only: a group with a mix of statuses
+(:background, :glance) const STATUS_PENDING = 0;
+(:background, :glance) const STATUS_TAKEN = 1;
+(:background, :glance) const STATUS_SKIPPED = 2;
+(:background, :glance) const STATUS_MISSED = 3; // set by the background service in milestone M2
+(:background, :glance) const STATUS_PARTIAL = 4; // display-only: a group with a mix of statuses
 
-(:background) const ALL_DAYS = 0x7F; // bit0=Sun .. bit6=Sat
-(:background) const LOG_RETENTION_DAYS = 90;
+(:background, :glance) const ALL_DAYS = 0x7F; // bit0=Sun .. bit6=Sat
+(:background, :glance) const LOG_RETENTION_DAYS = 90;
 
 // Number of fixed medication slots exposed in phone settings. Must match the
 // cfgM<n>Name / cfgM<n>Dose properties generated in resources/settings/. Bump
 // this and regenerate the settings/properties XML to offer more slots.
-(:background) const SLOT_COUNT = 18;
+(:background, :glance) const SLOT_COUNT = 18;
 
 // Max scheduled times a med may have, enforced by the on-watch editor. Phone
 // settings no longer carry times, so this is a UI cap only (not a sync limit).
-(:background) const MAX_TIMES = 6;
+(:background, :glance) const MAX_TIMES = 6;
 
 // MedStore owns all persistence. The data model is HYBRID: phone settings carry
 // only each med's Name and Dose (kept tiny so all slots save in one sync, well
@@ -52,7 +54,7 @@ import Toybox.Time.Gregorian;
 //
 // med  = { "id", "name", "dose", "times" (Array<Number> min), "days" (mask), "enabled" }
 // log entry = { "m" (medId), "d" (due epoch), "s" (status), "a" (acted epoch) }
-(:background)
+(:background, :glance)
 class MedStore {
 
     // ---- meds ----
@@ -157,12 +159,14 @@ class MedStore {
 
     // ---- phone settings import ----
 
-    // Null-safe property read. Properties defined in properties.xml carry
-    // defaults, but a sync mid-write can transiently return null, so we guard.
-    static function propStr(key as String) as String {
+    // Property read that keeps failure distinct from emptiness: null means the
+    // value is UNREADABLE right now (mid-sync, or the key threw), while "" is a
+    // real, intentionally blank value. The importer must not confuse the two —
+    // treating a transient null as blank would persist it as a deletion.
+    static function propStr(key as String) as String? {
         var v;
-        try { v = Application.Properties.getValue(key); } catch (ex) { v = null; }
-        return (v == null) ? "" : (v as String);
+        try { v = Application.Properties.getValue(key); } catch (ex) { return null; }
+        return (v == null) ? null : (v as String);
     }
 
     // Merge the phone slots into the watch-owned med list. Each slot carries only
@@ -170,16 +174,15 @@ class MedStore {
     // For a slot whose med already exists (matched by id = slot number), only
     // name/dose are refreshed — the watch-owned schedule (times/days/enabled) is
     // preserved. New slots get an empty default schedule, edited on the watch.
+    // A null (unreadable) slot keeps its prior med untouched: only a
+    // successfully-read blank Name deletes — never a failed read.
     static function importFromSettings() as Void {
         var existing = loadMeds();
         var out = [] as Array<Dictionary>;
         for (var i = 1; i <= SLOT_COUNT; i++) {
             var p = "cfgM" + i.format("%d");
-            var name = strTrim(propStr(p + "Name"));
-            if (name.length() == 0) {
-                continue;
-            }
-            var dose = strTrim(propStr(p + "Dose"));
+            var rawName = propStr(p + "Name");
+            var rawDose = propStr(p + "Dose");
             var prior = null as Dictionary?;
             for (var k = 0; k < existing.size(); k++) {
                 if ((existing[k]["id"] as Number) == i) {
@@ -187,11 +190,24 @@ class MedStore {
                     break;
                 }
             }
+            if (rawName == null) {
+                if (prior != null) {
+                    out.add(prior);
+                }
+                continue;
+            }
+            var name = strTrim(rawName);
+            if (name.length() == 0) {
+                continue;
+            }
             if (prior != null) {
                 prior["name"] = name;
-                prior["dose"] = dose;
+                if (rawDose != null) {
+                    prior["dose"] = strTrim(rawDose);
+                }
                 out.add(prior);
             } else {
+                var dose = (rawDose == null) ? "" : strTrim(rawDose);
                 out.add({
                     "id" => i,
                     "name" => name,

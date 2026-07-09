@@ -5,12 +5,14 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-// Annotated (:background) because this class is the entry point for BOTH
-// processes: when the temporal event fires with the app closed, the system
+// Annotated (:background, :glance) because this class is the entry point for
+// ALL processes: when the temporal event fires with the app closed, the system
 // loads ONLY (:background)-annotated code and runs onStart + getServiceDelegate
-// in that stripped-down image. Anything onStart touches must therefore be
-// background-annotated too — foreground-only init belongs in getInitialView.
-(:background)
+// in that stripped-down image; likewise the glance carousel loads ONLY
+// (:glance)-annotated code and runs onStart + getGlanceView. Anything onStart
+// touches must therefore carry both annotations too — foreground-only init
+// belongs in getInitialView.
+(:background, :glance)
 class MedMinderApp extends Application.AppBase {
 
     // Set when the system asks for the service delegate, i.e. this instance is
@@ -74,7 +76,7 @@ function getApp() as MedMinderApp {
 // empty schedule simply means no wake is requested. Reminders are therefore
 // accurate to within about 5 minutes, the finest granularity the platform
 // allows for background events.
-(:background)
+(:background, :glance)
 function rescheduleReminders() as Void {
     if (!(Toybox has :Background)) {
         return;

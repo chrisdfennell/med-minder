@@ -33,8 +33,8 @@ Not a medical device. MedMinder helps you remember and record doses; always foll
 ## Category
 Health & Fitness  (Productivity is an acceptable alternative)
 
-## What's new (v1.5.1)
-Reliability and diagnostics: the reminder background service now records what it does on every run and recovers from errors instead of failing silently. A new on-watch Diagnostics screen (Medications → MENU) shows whether reminders are firing, with a test-vibrate check.
+## What's new (v1.5.4)
+Two reliability fixes: the glance (next dose + streak, one swipe from the watch face) now works on real watches — it previously failed to load outside the simulator. And a settings sync can no longer clear your medication list: a slot that can't be read mid-sync keeps its previous value instead of being treated as deleted.
 
 ## Permissions
 - **Background** — runs the dose-reminder service that alerts you when it's time to take a medication. (No location, no internet, no health data is accessed.)
