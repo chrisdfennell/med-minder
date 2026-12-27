@@ -9,11 +9,11 @@
   <img src="assets/medicines.png" width="240" alt="MedMinder medicine list on a Garmin watch">
 </p>
 
+<p align="center"><a href="https://github.com/chrisdfennell/med-minder/releases"><img src="https://chrisdfennell.github.io/img/badges/repo/med-minder.svg" alt="Downloads, newest release, stars and license"></a></p>
+
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Garmin%20Connect%20IQ-007CC3">
-  <img src="https://img.shields.io/badge/language-Monkey%20C-orange">
-  <img src="https://img.shields.io/badge/SDK-4.0.0%2B-success">
-  <img src="https://img.shields.io/badge/license-MIT-blue">
+  <img src="https://chrisdfennell.github.io/img/badges/made/platform-garmin-connect-iq.svg">
+  <img src="https://chrisdfennell.github.io/img/badges/made/sdk-4-0-0-plus.svg">
 </p>
 
 ---
